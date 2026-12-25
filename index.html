@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>おんぷ フラッシュカード</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--teal:#0f8f8c;--deep:#0a5f63;--ink:#0c3338;--brass:#ffd04a;--shade:#e79a1c;--coral:#e8413a;--paper:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--teal);color:var(--ink);font:500 17px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:480px;min-height:100%;margin:auto;padding:16px 18px 22px;display:flex;flex-direction:column;gap:14px}
+main[hidden],[hidden]{display:none!important}
+h1{margin:0;font-weight:800;font-size:38px;line-height:1.1;color:#fff}
+h2{margin:0;font-weight:800;font-size:24px;line-height:1.25}
+p{margin:0}
+button{font:inherit;font-weight:800;color:var(--ink);border:0;border-radius:20px;min-height:48px;padding:10px 16px;background:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.plain{background:var(--deep);color:#fff}
+.pick{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;padding:12px 20px;font-size:22px;text-align:left;box-shadow:0 6px 0 var(--deep)}
+.pick svg{flex:none;width:46px;height:46px}
+.voice{background:var(--brass)}
+#home{color:#fff}#home .hero{flex:1 1 170px;min-height:170px;max-height:400px;margin:0 -18px;width:calc(100% + 36px)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dots{display:flex;gap:5px;flex:1}
+.dots i{flex:1;height:12px;border-radius:6px;background:var(--deep)}
+.dots i.o{background:var(--brass)}.dots i.x{background:#fff}.dots i.now{box-shadow:0 0 0 3px #fff}
+.card{background:var(--paper);border-radius:26px;padding:14px 14px 18px;text-align:center}
+.card svg{display:block;width:100%;max-height:36vh}
+#say{min-height:92px;display:grid;place-content:center;gap:4px;padding:0 4px}
+#say b{font-size:27px;font-weight:800;line-height:1.25}#say b,#say p,#endS{word-break:keep-all;overflow-wrap:anywhere}
+#say.ng b{color:#c02a24}
+.act{margin-top:auto;display:flex;flex-direction:column;gap:12px;align-items:center}
+.act>button{width:100%}
+#mic{width:132px;height:132px;border-radius:50%;background:var(--brass);box-shadow:0 7px 0 var(--deep);display:grid;place-content:center;justify-items:center;font-size:17px;padding:0}
+#mic svg{width:58px;height:58px}
+#mic.sm{width:88px;height:88px;font-size:13px;order:1}#mic.sm svg{width:36px;height:36px}#dunno{order:2}
+#mic.on{background:var(--coral);color:#fff;animation:p 1.1s infinite}
+@keyframes p{50%{box-shadow:0 0 0 16px #ffffff55}}
+.hint{color:#fff;text-align:center;font-weight:800;min-height:27px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
+.keys button{min-height:68px;font-size:23px;padding:0;box-shadow:0 5px 0 var(--deep)}
+.next{background:var(--brass);min-height:64px;font-size:22px;box-shadow:0 6px 0 var(--deep)}
+.stamps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.stamps svg{width:46px;height:46px}
+.bar{display:grid;grid-template-columns:5.6em minmax(0,1fr) 5em;gap:10px;align-items:center;padding:5px 0;text-align:left}
+.bar div{height:14px;border-radius:7px;background:#d9e8e7;overflow:hidden}.bar div i{display:block;height:100%;background:var(--teal)}
+.bar span:last-child{text-align:right;font-size:14px}
+#log{list-style:none;padding:0;margin:8px 0 0;text-align:left;font-size:15px}#log li{padding:7px 0;border-top:1px solid #d9e8e7;overflow-wrap:anywhere}
+.left{text-align:left}small{font-size:14px}
+@media(max-height:640px){ #mic{width:104px;height:104px}#mic svg{width:44px;height:44px}.keys button{min-height:56px}#say{min-height:76px}main{gap:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+
+<main id="home">
+  <h1>おんぷ、<br>よめるかな？</h1>
+  <svg class="hero" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="サックスのキャラクターと五線">
+    <circle cx="215" cy="160" r="135" fill="#21a5a0"/>
+    <g fill="none" stroke="#fff" stroke-width="3" opacity=".75"><path id="w" d="M-60 95C60 40 130 150 240 100S380 40 470 90"/><use href="#w" y="22"/><use href="#w" y="44"/><use href="#w" y="66"/><use href="#w" y="88"/></g>
+    <g fill="#fff"><ellipse cx="52" cy="128" rx="15" ry="11" transform="rotate(-20 52 128)"/><path d="M62 124l5-1V66h-5z"/><ellipse cx="345" cy="112" rx="15" ry="11" transform="rotate(-20 345 112)"/><path d="M355 108l5-1V50h-5z"/></g>
+    <ellipse cx="222" cy="284" rx="92" ry="9" fill="#0a5f63"/>
+    <path d="M108 74l34-14" stroke="#0c3338" stroke-width="15" stroke-linecap="round"/>
+    <path d="M138 62C168 46 184 52 187 82L196 218C199 268 264 272 270 222L277 168" fill="none" stroke="#e79a1c" stroke-width="42" stroke-linecap="round"/>
+    <path d="M138 60C168 44 181 52 184 82L193 216C196 260 261 264 267 218L274 168" fill="none" stroke="#ffd04a" stroke-width="30" stroke-linecap="round"/>
+    <path d="M250 192C256 160 244 140 226 122L334 112C312 136 304 160 298 196Z" fill="#ffd04a"/>
+    <path d="M298 196C304 160 312 136 334 112L306 115C292 140 288 165 284 195Z" fill="#e79a1c"/>
+    <ellipse cx="280" cy="117" rx="55" ry="13" fill="#b86a10" transform="rotate(-5 280 117)"/>
+    <g fill="#fff" stroke="#e79a1c" stroke-width="4"><circle cx="187" cy="104" r="9"/><circle cx="194" cy="206" r="9"/><circle cx="204" cy="233" r="9"/></g>
+    <g fill="#0c3338"><circle cx="180" cy="138" r="6.5"/><circle cx="201" cy="137" r="6.5"/></g><path d="M183 153q8 10 17-1" fill="none" stroke="#0c3338" stroke-width="4" stroke-linecap="round"/>
+    <g fill="#e8413a" opacity=".75"><circle cx="173" cy="152" r="5"/><circle cx="211" cy="150" r="5"/></g>
+  </svg>
+  <button class="pick voice" id="goV"><svg viewBox="0 0 48 48"><use href="#im"/></svg><span>こえで こたえる</span></button>
+  <p id="noV" hidden>この ブラウザでは こえが つかえないよ。iPhone は Safari、Android は Chrome で ひらいてね。</p>
+  <button class="pick" id="goT"><svg viewBox="0 0 48 48"><path d="M19 27V9a4 4 0 0 1 8 0v13l11 3q4 1 3 6l-2 9q-1 4-5 4H22q-3 0-5-3L8 31q-1-4 3-5 3 0 8 5z" fill="#0c3338"/></svg><span>タップで こたえる</span></button>
+  <button class="plain" id="goR">きろくを みる</button>
+</main>
+
+<main id="play" hidden>
+  <div class="row"><button class="plain" id="quit">やめる</button><div class="dots" id="dots"></div></div>
+  <div class="card"><h2>この おとは なあに？</h2>
+    <svg id="staff" viewBox="0 22 340 172" role="img" aria-label="五線と音符"></svg>
+    <div id="say" aria-live="polite"></div></div>
+  <div class="act">
+    <p class="hint" id="hint"></p>
+    <button id="mic"><svg viewBox="0 0 48 48"><use href="#im"/></svg><span id="mt">おして いう</span></button>
+    <div class="keys" id="keys"></div>
+    <button class="plain" id="dunno">わからない</button>
+    <button class="next" id="next">つぎへ</button>
+    <button class="plain" id="mis">ちがう おとに きこえたみたい</button>
+  </div>
+</main>
+
+<main id="end" hidden>
+  <h1 id="endT"></h1>
+  <div class="card"><p id="endS"></p><div class="stamps" id="stamps" style="margin-top:14px"></div></div>
+  <div class="act"><button class="next" id="again">もう いっかい</button><button class="plain" id="toHome">さいしょに もどる</button></div>
+</main>
+
+<main id="rec" hidden>
+  <div class="row"><h1 style="font-size:32px">きろく</h1><button class="plain" id="recBack">もどる</button></div>
+  <div class="card"><h2 class="left" id="recS"></h2><div id="bars"></div></div>
+  <div class="card left"><h2>声の聞き取りテスト（おとな用）</h2><p><small>スマホが聞き取った言葉をそのまま出しています。正しく言ったのに「聞き取れず」や別の音になった行が、直す手がかりです。記録はこのスマホの中だけに残ります。</small></p><ul id="log"></ul></div>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="im" viewBox="0 0 48 48"><rect x="16" y="3" width="16" height="27" rx="8" fill="currentColor"/><path d="M9 23a15 15 0 0 0 30 0M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol></svg>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KANA=['ド','レ','ミ','ファ','ソ','ラ','シ'];
+// k: なまえの番号, s: いちばん下の線(ミ)からの段数, f: 周波数
+const NOTES=[
+ {id:'C4',k:0,s:-2,f:261.63,w:'ごせんの したに、みじかい せんが 1ぽん'},
+ {id:'D4',k:1,s:-1,f:293.66,w:'いちばん したの せんの、すぐ した'},
+ {id:'E4',k:2,s:0,f:329.63,w:'いちばん したの せん'},
+ {id:'F4',k:3,s:1,f:349.23,w:'したから 1ばんめの せんと せんの あいだ'},
+ {id:'G4',k:4,s:2,f:392,w:'したから 2ばんめの せん。ト音きごうの ぐるぐるの ところ'},
+ {id:'A4',k:5,s:3,f:440,w:'したから 2ばんめの せんと せんの あいだ'},
+ {id:'B4',k:6,s:4,f:493.88,w:'まんなかの せん'},
+ {id:'C5',k:0,s:5,f:523.25,w:'まんなかの せんの、すぐ うえ'},
+ {id:'D5',k:1,s:6,f:587.33,w:'うえから 2ばんめの せん'},
+ {id:'E5',k:2,s:7,f:659.26,w:'うえから 1ばんめの せんと せんの あいだ'},
+ {id:'F5',k:3,s:8,f:698.46,w:'いちばん うえの せん'},
+ {id:'G5',k:4,s:9,f:783.99,w:'いちばん うえの せんの、すぐ うえ'}];
+const byId=Object.fromEntries(NOTES.map(n=>[n.id,n]));
+const label=n=>(n.s<5?'':'たかい ')+KANA[n.k];
+
+// ---- 保存 ----
+const load=(k,d,st)=>{try{return JSON.parse((st||localStorage).getItem(k))??d}catch{return d}};
+const save=(k,v,st)=>{try{(st||localStorage).setItem(k,JSON.stringify(v))}catch{}};
+const sess=()=>{try{return sessionStorage}catch{return null}};
+let stat=load('onpu.stat',{}),stamps=load('onpu.stamps',0),log=load('onpu.log',[]);
+
+// ---- 聞き取った言葉を音の名前に直す ----
+// 1音だけの発声は漢字や英字に変換されやすいので、よくある変換結果も受け入れる
+const WORDS=[
+ 'ど どお どう どぅ どっ とー 度 土 ℃ ° 銅 堂 道 do doh',
+ 'れ れえ れい れっ 例 礼 零 霊 冷 列 re ray',
+ 'み みい みっ 見 身 実 美 味 未 巳 三 3 mi me',
+ 'ふぁ ふぁあ ふあ ふぁっ は はあ はっ 葉 歯 派 羽 fa far',
+ 'そ そお そう そっ 祖 素 層 想 沿 so',
+ 'ら らあ らっ 裸 羅 等 la ra',
+ 'し しい しっ ち 死 市 四 4 詩 氏 師 史 誌 視 子 c si see sea she'].map(w=>new Set(w.split(' ')));
+const norm=t=>t.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\s。、.,!?・「」~〜…]/g,'');
+function toNote(raw){
+  let t=norm(raw);
+  if(/わから|わかん|分から|分かん|しらない|知らない/.test(t))return -1;
+  const hit=x=>{x=x.replace(/[ーー-]+$/,'')||x;const i=WORDS.findIndex(s=>s.has(x));return i<0?null:i};
+  const tries=[t];
+  t=t.replace(/^(えっと|えーっと|えーと|ええと|んーと|んー|うーん|うんと|たぶん|多分|これは|こたえは|答えは)+/,'').replace(/^(高い|たかい|低い|ひくい|上の|うえの|下の|したの)/,'').replace(/(だとおもう|だと思う|かなあ|かな|ですか|です|だよ|だね|だ|よ)$/,'').replace(/(のおと|の音|音)$/,'');
+  tries.push(t);
+  const m=t.match(/^(.{1,3}?)\1+$/);if(m)tries.push(m[1]);        // 「ソソ」「ドドド」
+  for(const x of tries){const h=x&&hit(x);if(h!=null)return h}
+  return null;
+}
+// 候補のどれかが正解なら正解。そうでなければ、最初に音として読めた候補
+function judge(alts,ans){
+  const r=alts.map(toNote);
+  if(r.includes(ans))return ans;
+  return r.find(x=>x!=null)??null;
+}
+
+// ---- 音 ----
+let ac;
+function wake(){try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}}
+function tone(f){if(!ac)return;try{const t=ac.currentTime+.05,g=ac.createGain();g.connect(ac.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+1.3);
+  [[1,1],[2,.35],[3,.15]].forEach(([m,v])=>{const o=ac.createOscillator(),q=ac.createGain();o.type='triangle';o.frequency.value=f*m;q.gain.value=v;o.connect(q).connect(g);o.start(t);o.stop(t+1.4)})}catch{}}
+
+// ---- 五線 ----
+const CLEF='M376 415Q375 424 376 427Q378 430 382 434Q465 510 518 605Q570 700 572 815Q572 881 555 942Q538 1002 507 1048Q495 1066 480 1081Q464 1097 455 1098Q444 1097 425 1082Q406 1067 390 1050Q335 987 313 903Q291 819 292 739Q292 695 296 651Q301 607 306 575Q308 567 307 562Q306 558 297 551Q184 463 95 350Q5 237 0 87Q0 -48 90 -148Q180 -247 364 -252Q382 -252 400 -250Q418 -249 433 -246Q441 -244 444 -245Q447 -246 448 -255Q458 -307 466 -363Q474 -419 475 -456Q471 -563 418 -594Q365 -625 316 -622Q276 -621 256 -612Q236 -603 236 -593Q236 -588 243 -584Q251 -581 268 -576Q293 -570 313 -547Q334 -525 335 -482Q335 -440 310 -410Q285 -381 239 -380Q188 -381 160 -414Q132 -447 132 -495Q130 -548 170 -601Q211 -654 322 -658Q378 -661 446 -622Q513 -582 519 -458Q518 -413 509 -353Q499 -293 490 -244Q488 -236 491 -233Q493 -231 503 -227Q580 -196 625 -135Q670 -74 671 11Q670 110 606 180Q542 249 430 252Q411 251 407 254Q402 257 401 270ZM470 943Q495 943 512 923Q529 902 530 861Q527 778 473 710Q419 643 356 591Q351 586 348 588Q344 589 343 599Q340 619 339 643Q337 667 337 691Q340 809 381 876Q422 942 470 943ZM361 262Q364 249 361 245Q359 242 346 238Q279 214 241 162Q202 109 201 44Q202 -24 233 -70Q264 -115 316 -133Q322 -135 330 -137Q337 -139 343 -139Q349 -139 352 -136Q355 -133 355 -128Q355 -123 350 -120Q346 -117 340 -115Q308 -101 288 -72Q269 -43 268 -8Q269 35 295 66Q322 96 368 109Q380 112 383 111Q387 109 388 101L438 -197Q440 -205 437 -207Q435 -209 424 -211Q412 -213 398 -215Q383 -216 368 -216Q235 -214 158 -150Q82 -86 80 20Q78 64 95 123Q113 181 173 252Q218 301 254 334Q291 366 326 394Q333 400 336 399Q339 398 340 390ZM430 103Q428 112 430 115Q432 118 441 117Q503 110 545 66Q587 21 589 -46Q588 -94 563 -130Q538 -167 495 -188Q486 -193 483 -192Q480 -191 479 -182Z';
+function draw(n){
+  const y=150-n.s*10,x=215,up=n.s<4;
+  $('staff').innerHTML=[70,90,110,130,150].map(v=>`<path d="M10 ${v}H330" stroke="#0c3338" stroke-width="2"/>`).join('')
+   +`<path transform="translate(26 130) scale(.08 -.08)" d="${CLEF}" fill="#0c3338"/>`
+   +(n.s===-2?`<path d="M${x-23} ${y}h46" stroke="#0c3338" stroke-width="2.5"/>`:'')
+   +`<path d="M${up?x+11.5:x-11.5} ${y}v${up?-66:66}" stroke="#e8413a" stroke-width="3.5"/><ellipse cx="${x}" cy="${y}" rx="13.5" ry="9.3" transform="rotate(-20 ${x} ${y})" fill="#e8413a"/>`;
+}
+
+// ---- 1回分のゲーム ----
+const N=10;
+let G=null; // {mode,q:[id],i,res:[0|1],redo:{},fails}
+function pickRound(){
+  const q=[];
+  while(q.length<N){
+    const pool=NOTES.filter(n=>n.id!==q.at(-1)&&q.filter(x=>x===n.id).length<2);
+    const w=pool.map(n=>{const s=stat[n.id];return s?1+3*(s.miss||0)/(s.n+1)+(s.last===0?2:0):1.5});
+    let r=Math.random()*w.reduce((a,b)=>a+b),j=0;while(j<pool.length-1&&(r-=w[j])>0)j++;
+    q.push(pool[j].id);
+  }
+  return q;
+}
+const cur=()=>byId[G.q[G.i]];
+const keep=()=>save('onpu.game',G&&{...G,at:Date.now()},sess());
+function show(id){for(const m of document.querySelectorAll('main'))m.hidden=m.id!==id;scrollTo(0,0)}
+function start(mode){G={mode,q:pickRound(),i:0,res:[],redo:{},done:false,fails:0};wake();show('play');ask()}
+function ask(){
+  G.done=false;G.fails=0;keep();draw(cur());dots();
+  say(G.i>=N?'もう いちど でてきたよ':'');ui();
+}
+function dots(){$('dots').innerHTML=Array.from({length:N},(_,j)=>`<i class="${j===G.i?'now ':''}${G.res[j]===1?'o':G.res[j]===0?'x':''}"></i>`).join('')}
+function say(big,small='',ng=false){
+  const s=$('say');s.className=ng?'ng':'';s.replaceChildren();
+  if(big){const b=document.createElement('b');b.textContent=big;s.append(b)}
+  if(small){const p=document.createElement('p');p.textContent=small;s.append(p)}
+}
+function ui(){
+  const v=G.mode==='voice',d=G.done,on=!!rec;
+  $('mic').hidden=!v||d;$('keys').hidden=d||(v&&G.fails<2);$('dunno').hidden=d||on;
+  $('next').hidden=!d;$('mis').hidden=!(d&&G.heardWrong);
+  $('mic').classList.toggle('on',on);$('mic').classList.toggle('sm',G.fails>=2);$('mt').textContent=on?'きいてるよ':'おして いう';
+  $('hint').hidden=d;$('hint').textContent=d?'':on?'おとの なまえを いってね':v?(G.fails<2?'ボタンを おしてから いってね':'タップで こたえても いいよ'):'おとの なまえを えらんでね';
+}
+function answer(k,byVoice){
+  if(!G||G.done)return;
+  const n=cur(),ok=k===n.k;G.done=true;G.heardWrong=!!byVoice&&!ok&&k>=0;
+  const s=stat[n.id]??={n:0,miss:0};G.undo={id:n.id,s:{...s},ql:G.q.length};
+  s.n++;if(!ok)s.miss++;s.last=ok?1:0;save('onpu.stat',stat);
+  if(G.i<N)G.res[G.i]=ok?1:0;
+  if(!ok&&!G.redo[n.id]){G.redo[n.id]=1;G.q.push(n.id);G.undo.redo=1}
+  say(ok?`せいかい！ 「${KANA[n.k]}」`:k<0?`こたえは 「${KANA[n.k]}」`:`「${KANA[k]}」じゃなくて 「${KANA[n.k]}」`,n.w,!ok);
+  keep();dots();ui();tone(n.f);
+}
+// 聞きまちがいは不正解にしない。記録を戻して、同じ問題をあとでもう一度出す
+function misheard(){
+  const u=G.undo;stat[u.id]=u.s;if(!u.s.n)delete stat[u.id];save('onpu.stat',stat);
+  if(u.redo){G.q.pop();delete G.redo[u.id]}
+  if(G.i<N)G.res.length=G.i;
+  if(log[0]){log[0].bad=1;save('onpu.log',log)}
+  ask();say('ごめんね、もういちど いってみて');
+}
+function next(){
+  if(G.i+1<G.q.length){G.i++;ask();return}
+  const ok=G.res.filter(Boolean).length;stamps++;save('onpu.stamps',stamps);
+  $('endT').textContent=ok===N?'ぜんぶ せいかい！':ok>=7?'すごい！':'がんばったね！';
+  $('endS').textContent=`10もんの うち ${ok}もん、いっかいで せいかい。スタンプが ${stamps}こに なったよ。`;
+  $('stamps').innerHTML=Array.from({length:Math.min(stamps,20)},()=>'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#e8413a"/><circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="2"/><path d="M20 32V14l13-3v17" fill="none" stroke="#fff" stroke-width="3"/><circle cx="17" cy="32" r="4.5" fill="#fff"/><circle cx="30" cy="28" r="4.5" fill="#fff"/></svg>').join('');
+  G=null;keep();show('end');
+}
+
+// ---- 声 ----
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function addLog(heard,got){log.unshift({q:KANA[cur().k],h:heard,g:got});log.length=Math.min(log.length,40);save('onpu.log',log)}
+function listen(){
+  if(rec||!G||G.done)return;
+  let r;try{r=new SR()}catch{return fail('blocked','start')}
+  rec=r;r.lang='ja-JP';r.interimResults=true;r.maxAlternatives=5;r.continuous=false;
+  let alts=[],tm,finished=false,why='';
+  // iPhone では確定(isFinal)や onend が来ないことがあるので、必ず自前のタイマーで終わらせる
+  const dog=setTimeout(()=>finish(),8000);
+  const finish=()=>{
+    if(finished)return;finished=true;clearTimeout(dog);clearTimeout(tm);
+    r.onresult=r.onerror=null;
+    let closed=false;const close=()=>{if(closed)return;closed=true;r.onend=null;if(rec===r)rec=null;
+      if(!G||$('play').hidden)return;
+      if(why)return fail('blocked',why);
+      const a=alts.length?judge(alts,cur().k):null;
+      addLog(alts[0]||'（声なし）',a==null?null:a);
+      a==null?fail(alts.length?'unclear':'silent',alts[0]):answer(a,true)};
+    r.onend=close;setTimeout(close,500);try{r.abort()}catch{close()}
+  };
+  r.cancel=()=>{finished=true;clearTimeout(dog);clearTimeout(tm);r.onresult=r.onerror=r.onend=null;try{r.abort()}catch{}if(rec===r)rec=null};
+  r.onresult=e=>{
+    const last=e.results[e.results.length-1];
+    const head=Array.from(e.results).slice(0,-1).map(x=>x[0].transcript).join('');
+    alts=Array.from(last,x=>head+x.transcript).filter(x=>x.trim());
+    if(!alts.length)return;
+    say(`「${alts[0].trim()}」`);clearTimeout(tm);
+    tm=setTimeout(finish,last.isFinal?0:judge(alts,cur().k)===cur().k?450:1300);
+  };
+  r.onerror=e=>{if(!/no-speech|aborted/.test(e.error))why=e.error;finish()};
+  r.onend=()=>finish();
+  say('');ui();
+  try{r.start()}catch{why='start';finish()}
+}
+function fail(kind,d){
+  G.fails++;
+  if(kind==='blocked'){G.fails=2;
+    say(d==='network'?'インターネットに つながらないみたい':'マイクが つかえなかったよ',
+      d==='network'?'タップで こたえてね。':'おとなの ひとへ：Safari（Android は Chrome）で開き、マイクを許可してください。iPhone は 設定 → 一般 → キーボード の「音声入力」もオンにします。',true)}
+  else say('もういっかい いってみて',kind==='silent'?'こえが きこえなかったよ。':'うまく ききとれなかったよ。');
+  ui();
+}
+
+// ---- きろく ----
+function record(){
+  $('recS').textContent=`スタンプ ${stamps}こ`;
+  $('bars').innerHTML=NOTES.map(n=>{const s=stat[n.id],p=s?Math.round(100*(s.n-s.miss)/s.n):0;return `<div class="bar"><b>${label(n)}</b><div><i style="width:${p}%"></i></div><span>${s?`${s.n-s.miss} / ${s.n}`:'まだ'}</span></div>`}).join('');
+  $('log').replaceChildren(...(log.length?log:[null]).map(l=>{const li=document.createElement('li');li.textContent=l?`正解 ${l.q}：「${l.h}」→ ${l.g==null?'聞き取れず':l.g<0?'わからない':KANA[l.g]}${l.bad?'（聞きまちがい）':''}`:'まだ記録はありません。';return li}));
+  show('rec');
+}
+
+$('keys').innerHTML=KANA.map((k,i)=>`<button data-k="${i}">${k}</button>`).join('');
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;wake();rec?.cancel();answer(+b.dataset.k)});
+$('mic').addEventListener('click',()=>{wake();listen()});
+$('dunno').addEventListener('click',()=>{wake();answer(-1)});
+$('next').addEventListener('click',()=>{wake();next()});
+$('mis').addEventListener('click',misheard);
+$('goV').addEventListener('click',()=>start('voice'));
+$('goT').addEventListener('click',()=>start('tap'));
+let lastMode='tap';
+$('again').addEventListener('click',()=>start(lastMode));
+for(const i of['goV','goT'])$(i).addEventListener('click',()=>lastMode=i==='goV'?'voice':'tap');
+$('quit').addEventListener('click',()=>{rec?.cancel();G=null;keep();show('home')});
+$('toHome').addEventListener('click',()=>show('home'));
+$('recBack').addEventListener('click',()=>show('home'));
+$('goR').addEventListener('click',record);
+if(!SR){$('goV').disabled=true;$('noV').hidden=false}
+// マイクの許可でページが読み直されても、同じ問題から続ける
+const old=load('onpu.game',null,sess());
+if(old&&Date.now()-old.at<6e5&&(SR||old.mode==='tap')&&old.q.every(x=>byId[x])){
+  G=old;lastMode=G.mode;show('play');
+  if(G.done){draw(cur());dots();say(`こたえは 「${KANA[cur().k]}」`,cur().w);G.heardWrong=false;ui()}else ask();
+}
+}
+</script></body></html>
