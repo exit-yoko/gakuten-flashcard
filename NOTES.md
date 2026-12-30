@@ -7,9 +7,15 @@
 - 2026-12-30、Android の Chrome で `main` の版を試した記録（26 回）: 正しく聞き取れたのは 8 回、「声なし」が 15 回、別の言葉になったのが 3 回（ミ→「2」が 2 回、ド→「の」が 1 回）。1 音だけの短い声は、音声認識が声として扱わないことが多い。
 - この版は `main` の `try/` にもコピーしてあり、https://exit-yoko.github.io/gakuten-flashcard/try/ で実機から試せる。本番に入れたら `try/` は消す。
 
+- 2026-12-30、`try/` の最初の版を Android の Chrome で、登録した本人（大人）が試した記録（21 回）: 正しく選べた 5、聞き直し 11、まちがい 5（ミ→ド 2、ミ→レ 2、ラ→ド 1）。合成音声の約 95% とは大きく違う。
+  - 小さな物音（大きさ 11〜28）まで声として判定していた。
+  - 登録が 1 音ずつ順番だったので、画面より先に次の音を言うと、別の音として覚えてしまうおそれがあった。見本が 3 個入れ替わるだけなら正解率は 85% 前後までしか下がらないので、これだけが原因とは言い切れない。
+- その対策（v3）: 声らしい（波がくり返す）コマがないものは捨てる。登録は同じ音を続けて 3 回にし、仲間より別の音に近い見本は言い直してもらう。静かになってから聞き始める。無音の帯域を切りそろえる。母音の比較を足す。
+- 原因を確かめるため、「きろく」画面に「調整用の録音を保存」を付けた。`onpu-koe.json`（16kHz 前後の PCM と、出題した音・判定）が保存される。**声の録音なので、このリポジトリには入れないこと。**
+
 ## 新しい方式
-- `voice.js`: マイクの音から声の部分を切り出し、最初に登録した本人の声（ド〜シを 3 回ずつ）といちばん近い音を選ぶ。特徴は MFCC とその動き、比較は DTW。出だしの約 140ms は重みを足す（ドとソなど、母音が同じ音を見分けるため）。
-- 音声は端末の外に出ない。登録した声は `localStorage` の `onpu.voice`（約 50〜60KB）。
+- `voice.js`: マイクの音から声の部分を切り出し、最初に登録した本人の声（ド〜シを続けて 3 回ずつ）といちばん近い音を選ぶ。特徴は MFCC とその動き、比較は DTW。出だしの約 140ms は重みを足す（ドとソなど、母音が同じ音を見分けるため）。
+- 音声は端末の外に出ない。登録した声は `localStorage` の `onpu.voice2`（約 50〜60KB）。
 - 声の有無は、まわりの静けさとの差で判断する。問題が出ている間はマイクが開いたままで、毎回ボタンを押さなくてよい。
 - どの音とも遠いとき、または正解の音とまぎらわしいとき（差が 1.2 倍未満）は、不正解にせず聞き直す。
 
@@ -32,6 +38,7 @@
 5. そのあと、音符と休符の長さ、拍子、記号、強弱の問題を足す。登録した声は音の名前専用なので、ほかの答えはタップにするか、言葉を登録に足す。
 
 ## 測定のやり直し
-- `pip install pyopenjtalk-plus numpy`
-- [htsvoice-tohoku-f01](https://github.com/icn-lab/htsvoice-tohoku-f01) の 4 ファイルを `dev/out/hts/` に `neutral.htsvoice`、`happy.htsvoice`、`angry.htsvoice`、`sad.htsvoice` として置く
-- `python3 dev/synth.py` のあと `node dev/eval.cjs 30`（数字は SNR。雑音は毎回変わるので結果は少しゆれる）
+- 合成音声: `pip install pyopenjtalk-plus numpy`。[htsvoice-tohoku-f01](https://github.com/icn-lab/htsvoice-tohoku-f01) の 4 ファイルを `dev/out/hts/` に `neutral.htsvoice`、`happy.htsvoice`、`angry.htsvoice`、`sad.htsvoice` として置き、`python3 dev/synth.py`。
+- 人の声: [free-spoken-digit-dataset](https://github.com/Jakobovski/free-spoken-digit-dataset) の `recordings` を `dev/out/fsdd/recordings/` に置き、`python3 dev/real.py`。英語の数字 7 種を、ドレミの代わりに使う。
+- `node dev/eval.cjs "$PWD/voice.js" dev/out/syn 60`（最後は SNR。`c` を足すと物音を混ぜる。`BAD=3` で登録の取り違え、`FIX=1` で言い直しをまねる）
+- v3 の結果（SNR 60dB）: 人の声 96%（378 回中 363）、合成音声 95%（588 回中 561）。どちらも前の版とほぼ同じで、実機での悪さはこの測定では再現できていない。
