@@ -40,6 +40,7 @@ button:disabled{opacity:.55;cursor:default}
 #mic.sm{width:88px;height:88px;font-size:13px;order:1}#mic.sm svg{width:36px;height:36px}#dunno{order:2}
 #mic.on,.ear{background:var(--coral);color:#fff;box-shadow:0 0 0 calc(4px + var(--lv,0)*26px) #ffffff55;cursor:default}
 #learn .card{padding:22px 14px}#kana{font-size:112px;font-weight:800;line-height:1.15}#learn .dots i{height:9px}
+.ear{transition:background .15s}.ear.wait{background:var(--deep);box-shadow:none}
 .ear{width:84px;height:84px;border-radius:50%;display:grid;place-content:center;margin:14px 0}.ear svg{width:40px;height:40px}
 .hint{color:#fff;text-align:center;font-weight:800;min-height:27px}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}
@@ -115,12 +116,12 @@ button:disabled{opacity:.55;cursor:default}
   <div class="row"><h1 style="font-size:32px">きろく</h1><button class="plain" id="recBack">もどる</button></div>
   <div class="card"><h2 class="left" id="recS"></h2><div id="bars"></div></div>
   <button class="plain" id="relearn">こえを おぼえなおす</button>
-  <div class="card left"><h2>声の聞き取り（おとな用）</h2><p><small>答えた声がどの音に聞こえたかの記録です。声は覚えた人のものと比べるので、別の人が遊ぶときは「こえを おぼえなおす」を押してください。声も記録も、このスマホの外には送りません。</small></p><ul id="log"></ul></div>
+  <div class="card left"><h2>声の聞き取り（おとな用）</h2><p><small>答えた声がどの音に聞こえたかの記録です。声は覚えた人のものと比べるので、別の人が遊ぶときは「こえを おぼえなおす」を押してください。声も記録も、このスマホの外には送りません。「調整用の録音を保存」を押すと、このページを開いてから録れた声をファイルに保存できます。</small></p><button class="plain" id="saveC" style="width:100%;margin-top:12px" hidden>調整用の録音を保存</button><ul id="log"></ul></div>
 </main>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="im" viewBox="0 0 48 48"><rect x="16" y="3" width="16" height="27" rx="8" fill="currentColor"/><path d="M9 23a15 15 0 0 0 30 0M24 38v7M15 45h18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol></svg>
 
-<script src="voice.js?v=2"></script>
+<script src="voice.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -228,7 +229,7 @@ function next(){
 }
 
 // ---- 声 ----
-let mic=null,opening=false,alive=0,bank=load('onpu.voice',null),far=0,L=null,armT;
+let mic=null,opening=false,alive=0,bank=load('onpu.voice2',null),far=0,L=null,armT;
 if(!(Array.isArray(bank)&&bank.length===7&&bank.every(t=>t.length)))bank=null;
 if(bank)far=Voice.limit(bank);
 // 答えの音が鳴っている間などは聞かない
@@ -239,7 +240,7 @@ async function micOn(){
   try{
     if(!Voice.supported())throw new Error('unsupported');
     const m=await Voice.open(ac,{level:v=>{alive=Date.now();for(const i of['mic','ear'])$(i).style.setProperty('--lv',v.toFixed(2))},
-      word:(u,i)=>{L?learned(u):heard(u,i)},drop:long=>{if(long)L?$('lSay').textContent='みじかく いってね':G&&!G.done&&say('みじかく いってみて')}});
+      word:(u,i)=>{L?learned(u,i):heard(u,i)},drop:(long,pcm)=>{if(L||G&&!G.done)clip('drop',L?Math.floor(L.i/ROUNDS):cur().k,null,pcm);if(long)L?$('lSay').textContent='みじかく いってね':G&&!G.done&&say('みじかく いってみて')}});
     if(document.hidden){m.close();return false}
     mic=m;mic.listener.active=false;
     // 音が流れてこないままなら、マイクが動いていないとみなす
@@ -257,33 +258,50 @@ async function startVoice(){
   if(!await micOn())return document.hidden||blocked();
   bank?start('voice'):learn(()=>start('voice'));
 }
+// 聞き取りを直すための録音。このページを開いている間だけ覚えておき、保存ボタンを押したときだけファイルにする
+const clips=[];
+function clip(kind,k,got,pcm){
+  const sr=ac.sampleRate,q=Math.max(1,Math.round(sr/16000)),n=pcm.reduce((a,p)=>a+p.length,0),x=new Float32Array(n);let i=0;for(const p of pcm){x.set(p,i);i+=p.length}
+  const o=new Int16Array(Math.floor(n/q));for(let j=0;j<o.length;j++){let v=0;for(let t=0;t<q;t++)v+=x[j*q+t];o[j]=Math.max(-1,Math.min(1,v/q))*32767}
+  clips.push({kind,note:KANA[k],got:got==null?null:KANA[got],sr:sr/q,pcm:o});if(clips.length>120)clips.splice(clips.findIndex(c=>c.kind!=='learn'),1);
+}
+function saveClips(){
+  const out=clips.map(c=>{const b=new Uint8Array(c.pcm.buffer);let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));return {...c,pcm:btoa(t)}});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:3,ua:navigator.userAgent,clips:out})],{type:'application/json'}));
+  a.download='onpu-koe.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+}
 function heard(u,info){
   if(!G||G.done||$('play').hidden||!bank)return;
   const a=cur().k,r=Voice.rank(u,bank),top=r[0],near=r.find(x=>x.k===a).d/top.d;
   // どの音とも遠いときや、正解の音とまぎらわしいときは、不正解にせず聞き直す
   const got=top.d>far||(top.k!==a&&near<1.2)?null:top.k;
   log.unshift({q:KANA[a],g:got,t:top.k,v:Math.round(info.peak-info.floor),n:+near.toFixed(2)});log.length=Math.min(log.length,40);save('onpu.log2',log);
+  clip('play',a,got,info.pcm);
   if(got!=null)return answer(got,true);
   G.fails++;say('もういっかい いってみて','うまく ききとれなかったよ。');ui();
 }
 
 // ---- こえを おぼえる ----
+// 同じ音を続けて3回ずつ。順番に1回ずつだと、画面より先に次の音を言ってしまい、別の音として覚えることがあるため
 const ROUNDS=3;
-function learn(then){L={then,got:[],asked:-1};show('learn');learnNext()}
-function learnNext(msg){
-  const i=L.got.length;$('kana').textContent=KANA[i%7];$('lSay').textContent=msg||`「${KANA[i%7]}」って いってね`;
-  $('lBack').disabled=!i;$('lDots').innerHTML=Array.from({length:7*ROUNDS},(_,j)=>`<i class="${j<i?'o':''}"></i>`).join('');hear(true);
+function learn(then){L={then,got:Array(7*ROUNDS).fill(null),i:0,left:4};show('learn');learnNext()}
+function learnNext(msg,wait=0){
+  const k=Math.floor(L.i/ROUNDS),me=L;$('kana').textContent=KANA[k];$('lSay').textContent=msg||(L.i%ROUNDS?`もういちど 「${KANA[k]}」`:`「${KANA[k]}」って いってね`);
+  $('lBack').disabled=!L.i;$('lDots').innerHTML=L.got.map((g,j)=>`<i class="${g?'o':''}${j===L.i?' now':''}"></i>`).join('');
+  $('ear').classList.add('wait');clearTimeout(L.t);
+  L.t=setTimeout(()=>{if(L!==me)return;hear(true);$('ear').classList.remove('wait')},wait);
 }
-const toBank=()=>KANA.map((_,k)=>L.got.filter((_,i)=>i%7===k));
-function learned(u){
-  const i=L.got.length,k=i%7;hear(false);
-  // 前に覚えた声とくらべて別の音に近いときは、雑音かもしれないので1回だけ言い直してもらう
-  if(i>=7&&L.asked!==i){const r=Voice.rank(u,toBank());if(r[0].k!==k&&r.find(x=>x.k===k).d/r[0].d>1.2){L.asked=i;learnNext(`もういっかい 「${KANA[k]}」って いってね`);return}}
-  L.got.push(u.map(f=>f.map(x=>Math.round(x*100)/100)));
-  $('lSay').textContent='おぼえたよ！';const me=L;
-  me.t=setTimeout(()=>{if(L!==me)return;
-    if(L.got.length<7*ROUNDS)return learnNext();
-    bank=toBank();far=Voice.limit(bank);save('onpu.voice',bank);const f=L.then;L=null;f()},450);
+const toBank=()=>KANA.map((_,k)=>L.got.slice(k*ROUNDS,(k+1)*ROUNDS).filter(Boolean));
+function learned(u,info){
+  const me=L,k=Math.floor(L.i/ROUNDS);hear(false);$('ear').classList.add('wait');clip('learn',k,null,info.pcm);
+  L.got[L.i]=u.map(f=>f.map(x=>Math.round(x*100)/100));$('lSay').textContent='おぼえたよ！';
+  L.t=setTimeout(()=>{if(L!==me)return;
+    const n=L.got.indexOf(null);
+    if(n>=0){const same=Math.floor(n/ROUNDS)===k;L.i=n;return learnNext('',same?0:500)}
+    // 仲間より別の音に近い声が混ざっていたら、それだけ言い直してもらう
+    const bad=L.left-->0&&Voice.odd(toBank())[0];
+    if(bad){L.i=bad.k*ROUNDS+bad.i;L.got[L.i]=null;return learnNext(`「${KANA[bad.k]}」を もういちど きかせて`,500)}
+    bank=toBank();far=Voice.limit(bank);save('onpu.voice2',bank);const f=L.then;L=null;f()},400);
 }
 
 // ---- きろく ----
@@ -291,7 +309,7 @@ function record(){
   $('recS').textContent=`スタンプ ${stamps}こ`;
   $('bars').innerHTML=NOTES.map(n=>{const s=stat[n.id],p=s?Math.round(100*(s.n-s.miss)/s.n):0;return `<div class="bar"><b>${label(n)}</b><div><i style="width:${p}%"></i></div><span>${s?`${s.n-s.miss} / ${s.n}`:'まだ'}</span></div>`}).join('');
   $('log').replaceChildren(...(log.length?log:[null]).map(l=>{const li=document.createElement('li');li.textContent=l?`正解 ${l.q} → ${l.g==null?`聞き直し（${KANA[l.t]}に近い）`:KANA[l.g]}${l.bad?'（聞きまちがい）':''}　声の大きさ ${l.v}・差 ${l.n}`:'まだ記録はありません。';return li}));
-  show('rec');
+  $('saveC').hidden=!clips.length;show('rec');
 }
 
 $('keys').innerHTML=KANA.map((k,i)=>`<button data-k="${i}">${k}</button>`).join('');
@@ -306,13 +324,14 @@ let lastMode='tap';
 $('again').addEventListener('click',()=>lastMode==='voice'?startVoice():start('tap'));
 $('quit').addEventListener('click',()=>{micOff();G=null;keep();show('home')});
 $('lQuit').addEventListener('click',()=>{L=null;G=null;keep();micOff();show('home')});
-$('lBack').addEventListener('click',()=>{if(L?.got.length){clearTimeout(L.t);L.got.pop();learnNext()}});
+$('lBack').addEventListener('click',()=>{if(L?.i){clearTimeout(L.t);hear(false);L.i--;L.got[L.i]=null;learnNext()}});
 $('relearn').addEventListener('click',async()=>{if(await micOn())learn(()=>{micOff();record()});else if(!document.hidden)blocked()});
 // 画面を離れたらマイクを切る
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic){micOff();if(L){L=null;show('home')}else if(G)ui()}});
 $('toHome').addEventListener('click',()=>show('home'));
 $('recBack').addEventListener('click',()=>show('home'));
 $('goR').addEventListener('click',record);
+$('saveC').addEventListener('click',saveClips);
 if(!Voice.supported()){$('goV').disabled=true;$('noV').hidden=false}
 // ページが読み直されても、同じ問題から続ける
 const old=load('onpu.game',null,sess());

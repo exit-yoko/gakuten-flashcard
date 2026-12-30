@@ -1,9 +1,12 @@
 // 声の聞き取り。スマホ任せの音声認識は使わず、本人の「ド」〜「シ」の声を覚えて、いちばん近いものを選ぶ。
 // 音声はこの端末の外に出ない。
 const Voice=(()=>{
+// v,n: 声らしさの境目と必要なコマ数 / min: 静けさとの差(dB) / cut: 切りそろえる深さ(dB) / m: 母音の重み
+const P={v:.5,n:4,min:12,cut:45,m:.5};
 const HOP=.01,WIN=.025,BANDS=26,CEP=12;
 
-// 1コマ(25ms)の波形から、音量(dB)と声の特徴(MFCC)を取り出す
+// 1コマ(25ms)の波形から、音量(dB)、帯域ごとの強さ、声らしさ(0〜1)を取り出す
+let DCT;
 function extractor(sr){
   const n=Math.round(sr*WIN);let N=1;while(N<n)N*=2;
   const win=Float32Array.from({length:n},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(n-1)));
@@ -13,7 +16,13 @@ function extractor(sr){
   const mel=f=>2595*Math.log10(1+f/700),inv=m=>700*(10**(m/2595)-1);
   const lo=mel(120),hi=mel(Math.min(8000,sr/2*.95));
   const pt=Array.from({length:BANDS+2},(_,i)=>inv(lo+(hi-lo)*i/(BANDS+1))*N/sr);
-  const dct=Array.from({length:CEP},(_,k)=>Float32Array.from({length:BANDS},(_,b)=>Math.cos(Math.PI*(k+1)*(b+.5)/BANDS)*(1+5.5*Math.sin(Math.PI*(k+1)/22))/BANDS));
+  DCT=Array.from({length:CEP},(_,k)=>Float32Array.from({length:BANDS},(_,b)=>Math.cos(Math.PI*(k+1)*(b+.5)/BANDS)*(1+5.5*Math.sin(Math.PI*(k+1)/22))/BANDS));
+  const q=Math.max(1,Math.round(sr/8000)),low=new Float32Array(Math.floor(n/q)),lmin=Math.floor(sr/q/520),lmax=Math.floor(sr/q/85);
+  // 声は同じ波が規則正しくくり返す。クリック音や息、こすれる音はくり返さない
+  const voiced=(x,at)=>{
+    let p=0;for(let i=0;i<low.length;i++){let v=0;for(let j=0;j<q;j++)v+=x[at+i*q+j];v/=q;low[i]=v-.9*p;p=v}low[0]=0;
+    let best=0;for(let l=lmin;l<=lmax&&l<low.length-40;l++){let a=0,b=1e-12,c=1e-12;for(let i=l;i<low.length;i++){const u=low[i],w=low[i-l];a+=u*w;b+=u*u;c+=w*w}best=Math.max(best,a/Math.sqrt(b*c))}
+    return best};
   const re=new Float32Array(N),im=new Float32Array(N),lg=new Float32Array(BANDS);
   return {n,hop:Math.round(sr*HOP),frame(x,at){
     re.fill(0);im.fill(0);
@@ -25,15 +34,15 @@ function extractor(sr){
     for(let b=0;b<BANDS;b++){let e=0;const l=pt[b],m=pt[b+1],h=pt[b+2];
       for(let k=Math.ceil(l);k<h;k++)e+=(re[k]*re[k]+im[k]*im[k])*(k<m?(k-l)/(m-l):(h-k)/(h-m));
       e/=n*n;sum+=e;lg[b]=Math.log(e+1e-12)}
-    return {db:10*Math.log10(sum+1e-12),c:dct.map(d=>{let v=0;for(let b=0;b<BANDS;b++)v+=d[b]*lg[b];return v})};
+    return {db:10*Math.log10(sum+1e-12),b:lg.slice(),v:voiced(x,at),x:x.slice(at,at+Math.round(sr*HOP))};
   }};
 }
 
 // 流れてくる音から、声が出ているところだけを切り出す。
 // まわりの静けさとの差で見るので、小さい声でも拾える
 class Listener{
-  constructor(sr,on){this.x=extractor(sr);this.on=on;this.buf=new Float32Array(0);this.pre=[];this.cur=null;this.floor=null;this.warm=0;this.hits=0;this.active=true}
-  reset(){this.cur=null;this.pre=[];this.hits=0}
+  constructor(sr,on){this.x=extractor(sr);this.on=on;this.buf=new Float32Array(0);this.pre=[];this.cur=null;this.floor=null;this.warm=0;this.hits=0;this.calm=0;this.active=true}
+  reset(){this.cur=null;this.pre=[];this.hits=0;this.calm=0}
   push(s){
     const b=new Float32Array(this.buf.length+s.length);b.set(this.buf);b.set(s,this.buf.length);
     let at=0;for(;at+this.x.n<=b.length;at+=this.x.hop)this.step(this.x.frame(b,at));
@@ -47,7 +56,9 @@ class Listener{
     if(!this.cur){
       this.floor+=(f.db-this.floor)*(up<0?.25:up<8?.03:.006);
       this.pre.push(f);if(this.pre.length>16)this.pre.shift();
-      if(!this.active){this.hits=0;return}
+      if(!this.active){this.hits=0;this.calm=0;return}
+      // 言いかけの途中から拾うと出だしが欠けるので、いったん静かになるまで待つ
+      if(this.calm<6){this.calm=up>8?0:this.calm+1;return}
       this.hits=up>8?this.hits+1:Math.max(0,this.hits-1);
       if(this.hits>=4){this.cur=this.pre.splice(0);this.quiet=0;this.peak=Math.max(...this.cur.map(p=>p.db));this.on.start?.()}
       return;
@@ -55,17 +66,22 @@ class Listener{
     this.cur.push(f);this.peak=Math.max(this.peak,f.db);
     this.quiet=f.db<Math.max(this.floor+6,this.peak-22)?this.quiet+1:0;
     if(this.quiet>=20||this.cur.length>220){
-      const long=this.cur.length>220,u=trim(this.cur,this.floor,this.peak);
-      if(long)this.floor=Math.min(...this.cur.slice(-100).map(p=>p.db));
+      const f=this.cur,long=f.length>220,u=trim(f,this.floor,this.peak);
+      if(long)this.floor=Math.min(...f.slice(-100).map(p=>p.db));
       this.cur=null;this.hits=0;
-      long||u.length<8||this.peak-this.floor<10?this.on.drop?.(long):this.on.word?.(shape(u,this.peak),{peak:this.peak,floor:this.floor});
+      // 声らしいコマが少ないものは、物音や息とみなして捨てる
+      const say=f.filter(p=>p.v>P.v&&p.db>this.peak-20).length>=P.n;
+      long||u.length<8||this.peak-this.floor<P.min||!say?this.on.drop?.(long,f.map(p=>p.x)):this.on.word?.(shape(u,this.peak),{peak:this.peak,floor:this.floor,pcm:f.map(p=>p.x)});
     }
   }
 }
 // 特徴に「動き」(前後のコマとの差)を足す。子音から母音への変わり方が、音を見分ける手がかりになる
 const MOVE=1;
 function shape(f,peak){
-  const v=f.map(p=>[...p.c,Math.max(-30,p.db-peak)*.25]),at=i=>v[Math.max(0,Math.min(v.length-1,i))];
+  // いちばん強い帯域からずっと下は切りそろえる。静かすぎる部屋で、無音の帯域のゆれを拾わないため
+  const cut=Math.max(...f.flatMap(p=>[...p.b]))-P.cut/4.343;
+  const cep=p=>DCT.map(d=>{let t=0;for(let b=0;b<BANDS;b++)t+=d[b]*Math.max(cut,p.b[b]);return t});
+  const v=f.map(p=>[...cep(p),Math.max(-30,p.db-peak)*.25]),at=i=>v[Math.max(0,Math.min(v.length-1,i))];
   return v.map((x,i)=>[...x,...x.map((_,k)=>(at(i+2)[k]-at(i-2)[k])*MOVE)]);
 }
 function trim(f,floor,peak){
@@ -85,13 +101,25 @@ function dtw(a,b){
 }
 // ドとソ、ミとシ、ファとラは母音が同じなので、出だしの子音の部分を別に比べて足す
 const HEAD=14;
-const dist=(a,b,w)=>dtw(a,b)+w*dtw(a.slice(0,HEAD),b.slice(0,HEAD));
+const mid=a=>{if(a.mid)return a.mid;const i=Math.floor(a.length*.4),j=Math.max(i+1,Math.ceil(a.length*.8)),m=new Array(CEP).fill(0);for(let t=i;t<j;t++)for(let k=0;k<CEP;k++)m[k]+=a[t][k]/(j-i);Object.defineProperty(a,'mid',{value:m});return m};
+const euc=(a,b)=>{let d=0;for(let i=0;i<a.length;i++)d+=(a[i]-b[i])**2;return Math.sqrt(d)};
+const dist=(a,b,w)=>dtw(a,b)+w*dtw(a.slice(0,HEAD),b.slice(0,HEAD))+P.m*euc(mid(a),mid(b));
 const W=1.5;
 // bank[k] = その音の見本の一覧。近い順に {k,d} を返す
 function rank(u,bank){
   return bank.map((t,k)=>{const d=t.map(x=>dist(u,x,W)).sort((p,q)=>p-q);return {k,d:d.length>1?(d[0]*2+d[1])/3:d[0]??1e9}}).sort((p,q)=>p.d-q.d);
 }
 
+// 登録した見本のうち、仲間より別の音に近いものを探す。言いまちがいや雑音が混ざると全体が狂うため
+function odd(bank){
+  const bad=[];
+  bank.forEach((t,k)=>t.forEach((x,i)=>{
+    const own=Math.min(...t.filter((_,j)=>j!==i).map(y=>dist(x,y,W)));
+    const other=Math.min(...bank.map((o,j)=>j===k?1e9:Math.min(...o.map(y=>dist(x,y,W)))));
+    if(own>other)bad.push({k,i,r:own/other});
+  }));
+  return bad.sort((a,b)=>b.r-a.r);
+}
 // 見本どうしの違いの大きさから、「どの音でもない」とみなす境目を決める
 function limit(bank){
   const d=bank.flatMap(t=>t.flatMap((a,i)=>t.slice(i+1).map(b=>dist(a,b,W)))).sort((a,b)=>a-b);
@@ -113,6 +141,6 @@ async function open(ctx,on){
   }catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
 }
 const supported=()=>!!(navigator.mediaDevices?.getUserMedia&&window.AudioWorkletNode);
-return {Listener,rank,limit,open,supported};
+return {Listener,rank,limit,odd,P,open,supported};
 })();
 if(typeof module!=='undefined')module.exports=Voice;
